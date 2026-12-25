@@ -142,7 +142,7 @@ export function ChatPanel({
 
       <NoticeBanner message={notice} onDismiss={onDismissNotice} />
 
-      <div className="wa-wallpaper wa-scroll flex-1 overflow-y-auto px-4 py-4 md:px-10 lg:px-16">
+      <div className="wa-wallpaper wa-scroll flex-1 overflow-y-auto px-3 py-3 md:px-6 lg:px-8">
         {messages.length === 0 ? (
           <div className="mx-auto mt-8 max-w-md rounded-lg bg-[#182229]/95 px-4 py-3 text-center text-xs text-[#8696a0] shadow">
             <span className="inline-flex items-center gap-1.5 text-[#ffd279]">
@@ -154,7 +154,7 @@ export function ChatPanel({
             </p>
           </div>
         ) : (
-          <div className="mx-auto flex max-w-4xl flex-col gap-1.5">
+          <div className="flex w-full flex-col gap-1.5">
             {messages.map((message) => (
               <MessageBubble
                 key={message.id}

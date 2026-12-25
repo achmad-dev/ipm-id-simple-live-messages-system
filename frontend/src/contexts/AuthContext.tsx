@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { apiUrl, authProvider, supabase } from "../lib/config";
+import { apiUrl } from "../lib/config";
 import { getOrCreateKeyPair } from "../lib/crypto";
 import type { Identity } from "../types/chat";
 
@@ -32,25 +32,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [initializing, setInitializing] = useState(true);
 
   const refreshSession = useCallback(async (): Promise<boolean> => {
-    if (authProvider === "supabase" && supabase) {
-      const { data } = await supabase.auth.refreshSession();
-      if (!data.session) return false;
-      const response = await fetch(`${apiUrl}/auth/sync`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${data.session.access_token}`,
-        },
-        body: JSON.stringify({
-          phone_number: String(data.session.user.user_metadata.phone_number ?? ""),
-          display_name: String(data.session.user.user_metadata.display_name ?? data.session.user.email ?? ""),
-          refresh_token: data.session.refresh_token,
-        }),
-      });
-      return response.ok;
-    }
-
     const response = await fetch(`${apiUrl}/auth/refresh`, {
       method: "POST",
       credentials: "include",
@@ -114,71 +95,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const submitAuth = useCallback(
     async (input: AuthSubmitInput): Promise<string | null> => {
-      if (authProvider === "supabase" && supabase) {
-        if (input.mode === "register") {
-          const { data, error } = await supabase.auth.signUp({
-            email: input.email,
-            password: input.password,
-            options: {
-              data: { phone_number: input.phone ?? "", display_name: input.displayName ?? "" },
-            },
-          });
-          if (error) throw error;
-          if (!data.session || !data.user) {
-            return "Check your email to confirm the account, then sign in.";
-          }
-          const user: Identity = {
-            id: data.user.id,
-            email: input.email,
-            phoneNumber: input.phone,
-            displayName: input.displayName,
-          };
-          const syncRes = await fetch(`${apiUrl}/auth/sync`, {
-            method: "POST",
-            credentials: "include",
-            headers: {
-              "content-type": "application/json",
-              authorization: `Bearer ${data.session.access_token}`,
-            },
-            body: JSON.stringify({
-              phone_number: input.phone ?? "",
-              display_name: input.displayName ?? "",
-              refresh_token: data.session.refresh_token,
-            }),
-          });
-          if (!syncRes.ok) throw new Error("Could not sync profile");
-          await uploadPublicKey(user.id);
-          setIdentity(user);
-          return null;
-        }
-
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: input.email,
-          password: input.password,
-        });
-        if (error || !data.session || !data.user) throw error ?? new Error("Sign-in failed");
-        const phoneNumber = String(data.user.user_metadata.phone_number ?? "");
-        const displayName = String(data.user.user_metadata.display_name ?? input.email);
-        const user: Identity = { id: data.user.id, email: input.email, phoneNumber, displayName };
-        const syncRes = await fetch(`${apiUrl}/auth/sync`, {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${data.session.access_token}`,
-          },
-          body: JSON.stringify({
-            phone_number: phoneNumber,
-            display_name: displayName,
-            refresh_token: data.session.refresh_token,
-          }),
-        });
-        if (!syncRes.ok) throw new Error("Could not sync profile");
-        await uploadPublicKey(user.id);
-        setIdentity(user);
-        return null;
-      }
-
       const endpoint = input.mode === "register" ? "/auth/register" : "/auth/login";
       const payload =
         input.mode === "register"
@@ -189,19 +105,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               display_name: input.displayName ?? "",
             }
           : { email: input.email, password: input.password };
+
       const response = await fetch(`${apiUrl}${endpoint}`, {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await response.json().catch(() => ({}));
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        pendingConfirmation?: boolean;
+        message?: string;
+        user?: Identity;
+      };
       if (!response.ok) {
-        throw new Error((data as { error?: string }).error ?? "Authentication failed");
+        throw new Error(data.error ?? "Authentication failed");
       }
-      const user = (data as { user: Identity }).user;
-      await uploadPublicKey(user.id);
-      setIdentity(user);
+      if (data.pendingConfirmation) {
+        return data.message ?? "Check your email to confirm the account, then sign in.";
+      }
+      if (!data.user) {
+        throw new Error("Authentication response missing user profile");
+      }
+      await uploadPublicKey(data.user.id);
+      setIdentity(data.user);
       return null;
     },
     [uploadPublicKey],
@@ -209,7 +136,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      if (supabase) await supabase.auth.signOut();
       await fetch(`${apiUrl}/auth/logout`, {
         method: "POST",
         credentials: "include",
