@@ -1,0 +1,1 @@
+Express routes are defined in `routes.ts`: local auth register/login, profile sync, public-key lookup/update, `POST /messages`, `GET /messages?receiver=...`, and health. Zod validates inputs and Multer bounds optional image upload size.
