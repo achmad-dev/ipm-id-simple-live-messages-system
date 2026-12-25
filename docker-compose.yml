@@ -55,6 +55,18 @@ services:
       timeout: 5s
       retries: 5
 
+  migrate:
+    image: oven/bun:1.4-alpine
+    working_dir: /migrations
+    command: ["sh", "-c", "bun install --frozen-lockfile && bun run migrate"]
+    restart: "no"
+    volumes:
+      - ./migrations:/migrations
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://messaging:messaging@postgres:5432/messaging}
+    depends_on:
+      postgres: {condition: service_healthy}
+
   api-service:
     image: messaging-api-service:local
     build: ./api-service
@@ -83,6 +95,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports: ["${API_PORT:-3001}:3001"]
     depends_on:
+      migrate: {condition: service_completed_successfully}
       postgres: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
 
@@ -98,6 +111,7 @@ services:
       DELIVERY_MAX_DELAY_MS: ${DELIVERY_MAX_DELAY_MS:-5000}
       MAX_RETRIES: ${MAX_RETRIES:-3}
     depends_on:
+      migrate: {condition: service_completed_successfully}
       postgres: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
 
@@ -117,9 +131,6 @@ services:
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
         VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:3001}
-        VITE_AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
-        VITE_SUPABASE_URL: ${SUPABASE_URL:-}
-        VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
     ports: ["${FRONTEND_PORT:-3000}:3000"]
     depends_on: [api-service]
 

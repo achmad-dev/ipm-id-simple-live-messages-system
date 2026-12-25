@@ -2,7 +2,8 @@
 # Keep this overlay out of Docker Compose commands; :U is a Podman mount option.
 services:
   rabbitmq:
-    volumes:
+    user: "rabbitmq"
+    volumes: !override
       - rabbitmq_data:/var/lib/rabbitmq:Z,U
   vector:
     # Vector needs to connect to the host Podman API socket. SELinux otherwise
