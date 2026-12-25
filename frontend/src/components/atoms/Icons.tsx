@@ -80,7 +80,6 @@ export function IconImage({ className = "h-3.5 w-3.5" }: { className?: string })
 
 export function StatusTick({ status }: { status: string }) {
   if (status === "sent") {
-    // Double blue check (WhatsApp style)
     return (
       <svg className="h-4 w-4 shrink-0 text-[#53bdeb]" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-label="Sent">
         <path d="m1.5 9.5 3.5 3.5 7-8" />
@@ -89,7 +88,6 @@ export function StatusTick({ status }: { status: string }) {
     );
   }
   if (status === "processing") {
-    // Single muted check
     return (
       <svg className="h-3.5 w-3.5 shrink-0 text-[#8696a0]" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-label="Processing">
         <path d="m2.5 8.5 3.5 3.5 7.5-8" />
@@ -105,7 +103,6 @@ export function StatusTick({ status }: { status: string }) {
       </svg>
     );
   }
-  // queued: clock icon
   return (
     <svg className="h-3.5 w-3.5 shrink-0 text-[#8696a0]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Queued">
       <circle cx="12" cy="12" r="9" />

@@ -28,17 +28,31 @@ async function writeKey(name: string, value: unknown): Promise<void> {
   });
 }
 
+const inFlightKeyPairs = new Map<string, Promise<{ privateKey: CryptoKey; publicKey: JsonWebKey }>>();
+
 export async function getOrCreateKeyPair(userId: string): Promise<{ privateKey: CryptoKey; publicKey: JsonWebKey }> {
-  const privateKey = await readKey<CryptoKey>(`${userId}:private`);
-  const storedPublic = await readKey<string>(`${userId}:public`);
-  if (privateKey && storedPublic) return { privateKey, publicKey: JSON.parse(storedPublic) as JsonWebKey };
-  const generated = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
-  const publicKey = await crypto.subtle.exportKey("jwk", generated.publicKey);
-  const privateJwk = await crypto.subtle.exportKey("jwk", generated.privateKey);
-  const protectedPrivateKey = await crypto.subtle.importKey("jwk", privateJwk, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveKey"]);
-  await writeKey(`${userId}:private`, protectedPrivateKey);
-  await writeKey(`${userId}:public`, JSON.stringify(publicKey));
-  return { privateKey: protectedPrivateKey, publicKey };
+  const existing = inFlightKeyPairs.get(userId);
+  if (existing) return existing;
+
+  const task = (async () => {
+    const privateKey = await readKey<CryptoKey>(`${userId}:private`);
+    const storedPublic = await readKey<string>(`${userId}:public`);
+    if (privateKey && storedPublic) return { privateKey, publicKey: JSON.parse(storedPublic) as JsonWebKey };
+    const generated = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]);
+    const publicKey = await crypto.subtle.exportKey("jwk", generated.publicKey);
+    const privateJwk = await crypto.subtle.exportKey("jwk", generated.privateKey);
+    const protectedPrivateKey = await crypto.subtle.importKey("jwk", privateJwk, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveKey"]);
+    await writeKey(`${userId}:private`, protectedPrivateKey);
+    await writeKey(`${userId}:public`, JSON.stringify(publicKey));
+    return { privateKey: protectedPrivateKey, publicKey };
+  })();
+
+  inFlightKeyPairs.set(userId, task);
+  try {
+    return await task;
+  } finally {
+    inFlightKeyPairs.delete(userId);
+  }
 }
 
 export async function encryptMessage(plaintext: string, privateKey: CryptoKey, receiverPublicJwk: JsonWebKey, senderPublicJwk: JsonWebKey): Promise<{ ciphertext: string; iv: string; fingerprint: string }> {
