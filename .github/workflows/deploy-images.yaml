@@ -87,11 +87,13 @@ jobs:
         uses: appleboy/ssh-action@v1.2.0
         env:
           PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
+          DEFAULT_GHCR_OWNER: ${{ github.repository_owner }}
+          DEFAULT_GHCR_REPO: ${{ github.event.repository.name }}
         with:
           host: ${{ secrets.GCP_VM_HOST }}
           username: ${{ secrets.GCP_VM_USER }}
           key: ${{ secrets.GCP_SSH_PRIVATE_KEY }}
-          envs: PROD_ENV_FILE
+          envs: PROD_ENV_FILE,DEFAULT_GHCR_OWNER,DEFAULT_GHCR_REPO
           script: |
             set -euo pipefail
             cd /opt/messaging
@@ -99,6 +101,8 @@ jobs:
               umask 077
               printf '%s\n' "$PROD_ENV_FILE" > .env
             fi
+            export GHCR_OWNER=$(echo "${DEFAULT_GHCR_OWNER}" | tr '[:upper:]' '[:lower:]')
+            export GHCR_REPO=$(echo "${DEFAULT_GHCR_REPO}" | tr '[:upper:]' '[:lower:]')
             docker compose -f docker-compose.prod.yml pull
             docker compose -f docker-compose.prod.yml up -d --remove-orphans
             docker image prune -f
