@@ -22,6 +22,7 @@ import { logger } from "../infrastructure/logger.js";
 import { supabaseRefresh, supabaseSignIn, supabaseSignUp } from "../infrastructure/supabase-auth.js";
 import { messageService } from "../services/message.service.js";
 import { userService } from "../services/user.service.js";
+import { createRateLimiter } from "./rate-limit.js";
 
 export interface AuthRequest extends Request {
   identity?: Identity;
@@ -32,6 +33,31 @@ const upload = multer({
   limits: { fileSize: Number(process.env.MAX_IMAGE_BYTES ?? 10485760), files: 1 },
 });
 const router = Router();
+
+const generalRateLimit = createRateLimiter({
+  prefix: "general",
+  max: Number(process.env.RATE_LIMIT_GENERAL_MAX ?? 120),
+  windowSeconds: 60,
+  keyBy: (req) => req.ip ?? "unknown",
+});
+
+const authRateLimit = createRateLimiter({
+  prefix: "auth",
+  max: Number(process.env.RATE_LIMIT_AUTH_MAX ?? 10),
+  windowSeconds: 60,
+  keyBy: (req) => req.ip ?? "unknown",
+});
+
+const messageRateLimit = createRateLimiter({
+  prefix: "messages",
+  max: Number(process.env.RATE_LIMIT_MESSAGE_MAX ?? 30),
+  windowSeconds: 60,
+});
+
+router.use((req, res, next) => {
+  if (req.path === "/health") return next();
+  return generalRateLimit(req, res, next);
+});
 
 function extractAccessToken(req: Request): string | undefined {
   return getCookie(req, ACCESS_TOKEN_COOKIE) ?? req.headers.authorization?.replace(/^Bearer\s+/i, "");
@@ -58,7 +84,7 @@ const registerSchema = z.object({
   display_name: z.string().min(1).max(120),
 });
 
-router.post("/auth/register", async (req, res, next) => {
+router.post("/auth/register", authRateLimit, async (req, res, next) => {
   try {
     const input = registerSchema.parse(req.body);
     if ((process.env.AUTH_PROVIDER ?? "local") === "supabase") {
@@ -86,7 +112,7 @@ router.post("/auth/register", async (req, res, next) => {
   }
 });
 
-router.post("/auth/login", async (req, res, next) => {
+router.post("/auth/login", authRateLimit, async (req, res, next) => {
   try {
     const input = z.object({ email: z.string().email(), password: z.string().min(1) }).parse(req.body);
     if ((process.env.AUTH_PROVIDER ?? "local") === "supabase") {
@@ -114,7 +140,7 @@ router.post("/auth/login", async (req, res, next) => {
   }
 });
 
-router.post("/auth/refresh", async (req, res) => {
+router.post("/auth/refresh", authRateLimit, async (req, res) => {
   try {
     const refreshToken = getCookie(req, REFRESH_TOKEN_COOKIE);
     if (!refreshToken) return res.status(401).json({ error: "Refresh token required" });
@@ -213,7 +239,7 @@ router.put("/users/me/public-key", authenticate, async (req: AuthRequest, res, n
   }
 });
 
-router.post("/messages", authenticate, upload.single("image"), async (req: AuthRequest, res, next) => {
+router.post("/messages", authenticate, messageRateLimit, upload.single("image"), async (req: AuthRequest, res, next) => {
   try {
     const input = z
       .object({

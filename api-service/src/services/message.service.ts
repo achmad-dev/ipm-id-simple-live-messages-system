@@ -3,6 +3,7 @@ import { pool } from "../infrastructure/database.js";
 import { logger } from "../infrastructure/logger.js";
 import { decryptPrivate, privateLookup } from "../infrastructure/private-data.js";
 import { deleteAttachment, getAttachment, uploadAttachment } from "../infrastructure/storage.js";
+import { invalidateDirectoryCache } from "./user.service.js";
 import {
   MessageRepository,
   messageRepository as defaultMessageRepository,
@@ -110,6 +111,7 @@ export class MessageService {
       await this.messages.resolveIdempotencyKey(client, input.idempotencyKey, id);
       await this.messages.enqueueOutboxEvent(client, "message.send", { messageId: id });
       await client.query("COMMIT");
+      await invalidateDirectoryCache(input.senderId, receiver.id);
     } catch (error) {
       await client.query("ROLLBACK");
       if (uploadedKey) await deleteAttachment(uploadedKey);

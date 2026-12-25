@@ -56,6 +56,8 @@ The browser looks up the receiver public key, encrypts the text with Web Crypto,
 
 The frontend uses a responsive WhatsApp-style dark chat layout (desktop split view and mobile chat navigation). All other users appear in the left panel via `GET /users` with client-decrypted last-message previews and PostgreSQL-backed unread badges (`conversation_reads` / `PUT /conversations/:peerId/read`).
 
+When `REDIS_URL` is configured, `api-service` caches receiver public keys (`5m` TTL) and user directories (`10s` TTL) with immediate invalidation on writes/status events, and enforces fixed-window rate limits (`10/min` auth, `30/min` message send, `120/min` general API). If Redis is unavailable, the API fails open and continues normally.
+
 The optional Rust endpoint accepts image bytes at `POST /process`, creates an 800px-bounded WebP, and returns the result. Text-only message flow has no media-service dependency.
 
 ## Service folders

@@ -4,17 +4,19 @@ import cors from "cors";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { Server } from "socket.io";
-import { createClient } from "redis";
 import routes from "./presentation/routes.js";
 import { initializeDatabase, pool } from "./infrastructure/database.js";
 import { closeBroker, connectBroker } from "./infrastructure/broker.js";
+import { closeRedis, connectRedis } from "./infrastructure/redis.js";
 import { logger } from "./infrastructure/logger.js";
 import { verifyToken } from "./infrastructure/auth.js";
 import { ACCESS_TOKEN_COOKIE, parseCookies } from "./infrastructure/cookies.js";
 import { drainOutbox } from "./services/outbox.service.js";
+import { invalidateDirectoryCache } from "./services/user.service.js";
 import { seedLocalAccounts } from "./infrastructure/local-seed.js";
 
 const app = express();
+app.set("trust proxy", 1);
 const allowedOrigins = (process.env.CORS_ORIGINS ?? "http://localhost:5173").split(",").map((value) => value.trim());
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use((req, res, next) => {
@@ -55,26 +57,21 @@ io.on("connection", (socket) => {
   socket.join(`user:${identity.id}`);
 });
 
-let redis: ReturnType<typeof createClient> | undefined;
 let outboxTimer: NodeJS.Timeout | undefined;
 async function start(): Promise<void> {
   await initializeDatabase();
   await seedLocalAccounts();
   const channel = await connectBroker();
-  if (process.env.REDIS_URL) {
-    try {
-      redis = createClient({ url: process.env.REDIS_URL, socket: { connectTimeout: 1000, reconnectStrategy: () => false } });
-      redis.on("error", (error) => logger.warn({ error }, "optional Redis unavailable"));
-      await redis.connect();
-      logger.info("optional Redis connected");
-    } catch (error) { logger.warn({ error }, "continuing without optional Redis"); redis = undefined; }
-  }
+  await connectRedis();
   await drainOutbox();
   outboxTimer = setInterval(() => void drainOutbox(), 1500);
   await channel.consume("message.status.api", (message) => {
     if (!message) return;
     try {
       const event = JSON.parse(message.content.toString()) as { messageId: string; receiverId?: string; senderId?: string; status: string };
+      if (event.senderId || event.receiverId) {
+        void invalidateDirectoryCache(event.senderId ?? "", event.receiverId ?? "");
+      }
       if (event.receiverId) io.to(`user:${event.receiverId}`).emit("message.status_updated", event);
       if (event.senderId) io.to(`user:${event.senderId}`).emit("message.status_updated", event);
       channel.ack(message);
@@ -90,7 +87,7 @@ async function shutdown(signal: string): Promise<void> {
   if (outboxTimer) clearInterval(outboxTimer);
   io.close();
   await new Promise<void>((resolve) => server.close(() => resolve()));
-  if (redis?.isOpen) await redis.quit();
+  await closeRedis();
   await closeBroker();
   await pool.end();
   process.exit(0);
