@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import type React from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Avatar } from "../atoms/Avatar";
 import {
   IconArrowLeft,
@@ -60,6 +61,7 @@ export function ChatPanel({
   }, [imagePreviewUrl]);
 
   useEffect(() => {
+    if (!selectedUser?.id || messages.length === 0) return;
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, selectedUser?.id]);
 

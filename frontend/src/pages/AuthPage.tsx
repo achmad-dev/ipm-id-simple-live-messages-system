@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import { AuthCard } from "../components/organisms/AuthCard";
 import { useAuth } from "../hooks/useAuth";
 

@@ -74,6 +74,25 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4"
+
+      - name: Run database migrations
+        working-directory: migrations
+        env:
+          PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
+        run: |
+          set -euo pipefail
+          DATABASE_URL="$(printf '%s\n' "$PROD_ENV_FILE" | grep '^DATABASE_URL=' | head -n1 | cut -d= -f2-)"
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Error: DATABASE_URL missing from PROD_ENV_FILE secret." >&2
+            exit 1
+          fi
+          export DATABASE_URL
+          bun install --frozen-lockfile
+          bun run migrate
+
       - name: Copy Compose & Caddyfile
         uses: appleboy/scp-action@v0.1.7
         with:

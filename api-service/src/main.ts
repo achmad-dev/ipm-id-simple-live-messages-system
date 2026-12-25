@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { Server } from "socket.io";
 import routes from "./presentation/routes.js";
-import { initializeDatabase, pool } from "./infrastructure/database.js";
+import { pool } from "./infrastructure/database.js";
 import { closeBroker, connectBroker } from "./infrastructure/broker.js";
 import { closeRedis, connectRedis } from "./infrastructure/redis.js";
 import { logger } from "./infrastructure/logger.js";
@@ -61,7 +61,6 @@ io.on("connection", (socket) => {
 
 let outboxTimer: NodeJS.Timeout | undefined;
 async function start(): Promise<void> {
-  await initializeDatabase();
   await seedLocalAccounts();
   const channel = await connectBroker();
   await connectRedis();

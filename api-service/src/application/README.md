@@ -1,1 +1,0 @@
-Implemented use cases: authenticated encrypted message submission with transactional idempotency and outbox, receiver-filtered reads, and optional image preprocessing. PostgreSQL model types are defined with Drizzle in `infrastructure/schema.ts`; critical multi-record transactions use parameterized SQL.

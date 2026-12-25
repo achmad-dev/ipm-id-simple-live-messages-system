@@ -3,7 +3,8 @@ import express, { type ErrorRequestHandler } from "express";
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import routes from "../src/presentation/routes.js";
-import { initializeDatabase, pool } from "../src/infrastructure/database.js";
+import { pool } from "../src/infrastructure/database.js";
+import { runMigrations } from "../../migrations/migrate.js";
 
 const hasDatabase = Boolean(process.env.DATABASE_URL);
 
@@ -38,7 +39,7 @@ describe.skipIf(!hasDatabase)("api-service integration (PostgreSQL)", () => {
   }
 
   beforeAll(async () => {
-    await initializeDatabase();
+    await runMigrations();
     const app = express();
     app.use(express.json({ limit: "1mb" }));
     app.use(routes);

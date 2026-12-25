@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 import { IconLock } from "../atoms/Icons";
 
 type AuthCardProps = {

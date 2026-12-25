@@ -140,7 +140,7 @@ Your `README.md` must include:
 - [x] Short architecture overview (with flow diagram)
 - [x] Service responsibilities (`api-service`, `worker-service`, `frontend`)
 - [x] Design decisions, assumptions, and trade-offs
-- [ ] *(Optional)* Live demo links & note about free-tier cold start
+- [x] *(Optional)* Live demo links & note about free-tier cold start
 
 ---
 

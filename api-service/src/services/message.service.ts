@@ -5,11 +5,11 @@ import { decryptPrivate, privateLookup } from "../infrastructure/private-data.js
 import { deleteAttachment, getAttachment, uploadAttachment } from "../infrastructure/storage.js";
 import { invalidateDirectoryCache } from "./user.service.js";
 import {
-  MessageRepository,
+  type MessageRepository,
   messageRepository as defaultMessageRepository,
 } from "../repositories/message.repository.js";
 import {
-  UserRepository,
+  type UserRepository,
   userRepository as defaultUserRepository,
 } from "../repositories/user.repository.js";
 
@@ -130,7 +130,7 @@ export class MessageService {
     const rows = await this.messages.findConversation(receiver.id, currentUserId);
     return rows.map((row) => {
       const attachmentKey = row.attachment_key;
-      const isLegacyDataUri = Boolean(attachmentKey && attachmentKey.startsWith("data:"));
+      const isLegacyDataUri = Boolean(attachmentKey?.startsWith("data:"));
       return {
         ...row,
         sender_phone: decryptPrivate(row.sender_phone),

@@ -1,6 +1,6 @@
 import { decryptPrivate, encryptPrivate, privateLookup } from "../infrastructure/private-data.js";
 import { deleteCache, getCache, setCache } from "../infrastructure/redis.js";
-import { UserRepository, userRepository as defaultUserRepository } from "../repositories/user.repository.js";
+import { type UserRepository, userRepository as defaultUserRepository } from "../repositories/user.repository.js";
 
 const PUBKEY_CACHE_TTL_SECONDS = 300;
 const DIRECTORY_CACHE_TTL_SECONDS = 10;

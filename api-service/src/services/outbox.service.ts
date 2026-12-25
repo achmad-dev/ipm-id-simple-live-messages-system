@@ -2,7 +2,7 @@ import { pool } from "../infrastructure/database.js";
 import { publish } from "../infrastructure/broker.js";
 import { logger } from "../infrastructure/logger.js";
 import {
-  OutboxRepository,
+  type OutboxRepository,
   outboxRepository as defaultOutboxRepository,
 } from "../repositories/outbox.repository.js";
 
