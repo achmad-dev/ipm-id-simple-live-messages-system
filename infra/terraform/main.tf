@@ -70,6 +70,14 @@ resource "google_compute_instance" "messaging_vm" {
     #!/usr/bin/env bash
     set -euo pipefail
 
+    if [ ! -f /swapfile ]; then
+      fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
+      chmod 600 /swapfile
+      mkswap /swapfile
+      swapon /swapfile
+      echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    fi
+
     if ! command -v docker >/dev/null 2>&1; then
       apt-get update
       apt-get install -y ca-certificates curl

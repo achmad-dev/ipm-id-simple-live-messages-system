@@ -9,16 +9,17 @@ export interface SupabaseAuthSession {
   };
 }
 
-function getSupabaseConfig(): { url: string; anonKey: string } {
+function getSupabaseConfig(): { url: string; publishableKey: string } {
   const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
-  const anonKey = process.env.SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
+  const publishableKey =
+    process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
+  if (!url || !publishableKey) {
     throw Object.assign(
-      new Error("SUPABASE_URL and SUPABASE_ANON_KEY must be configured on the backend"),
+      new Error("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must be configured on the backend"),
       { statusCode: 500 },
     );
   }
-  return { url, anonKey };
+  return { url, publishableKey };
 }
 
 function mapUser(raw: {
@@ -55,10 +56,10 @@ export async function supabaseSignUp(
   phoneNumber: string,
   displayName: string,
 ): Promise<{ session: SupabaseAuthSession | null; user: SupabaseAuthSession["user"] }> {
-  const { url, anonKey } = getSupabaseConfig();
+  const { url, publishableKey } = getSupabaseConfig();
   const response = await fetch(`${url}/auth/v1/signup`, {
     method: "POST",
-    headers: { apikey: anonKey, "content-type": "application/json" },
+    headers: { apikey: publishableKey, "content-type": "application/json" },
     body: JSON.stringify({
       email,
       password,
@@ -92,10 +93,10 @@ export async function supabaseSignIn(
   email: string,
   password: string,
 ): Promise<SupabaseAuthSession> {
-  const { url, anonKey } = getSupabaseConfig();
+  const { url, publishableKey } = getSupabaseConfig();
   const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: "POST",
-    headers: { apikey: anonKey, "content-type": "application/json" },
+    headers: { apikey: publishableKey, "content-type": "application/json" },
     body: JSON.stringify({ email, password }),
   });
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
@@ -113,10 +114,10 @@ export async function supabaseSignIn(
 }
 
 export async function supabaseRefresh(refreshToken: string): Promise<SupabaseAuthSession> {
-  const { url, anonKey } = getSupabaseConfig();
+  const { url, publishableKey } = getSupabaseConfig();
   const response = await fetch(`${url}/auth/v1/token?grant_type=refresh_token`, {
     method: "POST",
-    headers: { apikey: anonKey, "content-type": "application/json" },
+    headers: { apikey: publishableKey, "content-type": "application/json" },
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;

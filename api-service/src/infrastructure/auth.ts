@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { randomUUID } from "node:crypto";
+import { createPublicKey, randomUUID, type JsonWebKey, type KeyObject } from "node:crypto";
 import { db, pool } from "./database.js";
 import { localAuthCredentials, users } from "./schema.js";
 import { decryptPrivate, encryptPrivate, privateLookup } from "./private-data.js";
@@ -63,13 +63,64 @@ export function verifyRefreshToken(token: string): Identity {
   return { id: claims.sub };
 }
 
-export function verifyToken(token: string): Identity {
+type CachedJwk = JsonWebKey & { kid?: string; alg?: string };
+let jwksCache: { keys: CachedJwk[]; fetchedAt: number } | undefined;
+const JWKS_CACHE_TTL_MS = 10 * 60 * 1000;
+
+async function fetchSupabaseJwks(forceRefresh = false): Promise<CachedJwk[]> {
+  if (!forceRefresh && jwksCache && Date.now() - jwksCache.fetchedAt < JWKS_CACHE_TTL_MS) {
+    return jwksCache.keys;
+  }
+  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, "");
+  if (!supabaseUrl) throw new Error("SUPABASE_URL is required for JWKS verification");
+  const response = await fetch(`${supabaseUrl}/auth/v1/.well-known/jwks.json`, {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(`Failed to fetch Supabase JWKS (${response.status})`);
+  const data = (await response.json()) as { keys?: CachedJwk[] };
+  if (!Array.isArray(data.keys)) throw new Error("Invalid Supabase JWKS response");
+  jwksCache = { keys: data.keys, fetchedAt: Date.now() };
+  return data.keys;
+}
+
+async function resolvePublicKey(kid?: string): Promise<KeyObject> {
+  let keys = await fetchSupabaseJwks(false);
+  let match = kid ? keys.find((k) => k.kid === kid) : keys[0];
+  if (!match && kid) {
+    keys = await fetchSupabaseJwks(true);
+    match = keys.find((k) => k.kid === kid);
+  }
+  if (!match) throw new Error("Matching Supabase JWT signing key not found");
+  return createPublicKey({ key: match, format: "jwk" });
+}
+
+export async function verifyToken(token: string): Promise<Identity> {
   if (provider === "supabase") {
-    const secret = process.env.SUPABASE_JWT_SECRET;
-    if (!secret) throw new Error("SUPABASE_JWT_SECRET is required in supabase auth mode");
-    const claims = jwt.verify(token, secret) as jwt.JwtPayload;
-    if (typeof claims.sub !== "string" || typeof claims.email !== "string") throw new Error("Invalid token claims");
-    return { id: claims.sub, email: claims.email, phoneNumber: claims.user_metadata?.phone_number, displayName: claims.user_metadata?.display_name };
+    const decoded = jwt.decode(token, { complete: true });
+    const alg = decoded?.header?.alg;
+    const kid = typeof decoded?.header?.kid === "string" ? decoded.header.kid : undefined;
+
+    let claims: jwt.JwtPayload;
+    if (alg === "HS256") {
+      const secret = process.env.SUPABASE_JWT_SECRET;
+      if (!secret) throw new Error("SUPABASE_JWT_SECRET is required to verify HS256 tokens");
+      claims = jwt.verify(token, secret, { algorithms: ["HS256"] }) as jwt.JwtPayload;
+    } else {
+      const publicKey = await resolvePublicKey(kid);
+      claims = jwt.verify(token, publicKey, {
+        algorithms: ["ES256", "RS256"],
+      }) as jwt.JwtPayload;
+    }
+
+    if (typeof claims.sub !== "string" || typeof claims.email !== "string") {
+      throw new Error("Invalid token claims");
+    }
+    return {
+      id: claims.sub,
+      email: claims.email,
+      phoneNumber: claims.user_metadata?.phone_number,
+      displayName: claims.user_metadata?.display_name,
+    };
   }
   const claims = jwt.verify(token, localSecret) as jwt.JwtPayload;
   if (typeof claims.sub !== "string") throw new Error("Invalid token claims");

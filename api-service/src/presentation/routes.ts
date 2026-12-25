@@ -63,14 +63,14 @@ function extractAccessToken(req: Request): string | undefined {
   return getCookie(req, ACCESS_TOKEN_COOKIE) ?? req.headers.authorization?.replace(/^Bearer\s+/i, "");
 }
 
-function authenticate(req: AuthRequest, res: Response, next: NextFunction): void {
+async function authenticate(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
   const token = extractAccessToken(req);
   if (!token) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
   try {
-    req.identity = verifyToken(token);
+    req.identity = await verifyToken(token);
     next();
   } catch {
     res.status(401).json({ error: "Invalid or expired token" });

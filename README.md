@@ -32,9 +32,9 @@ Both use the `LOCAL_SEED_PASSWORD` value from `.env` (default: `MessagingDemo123
 ## Authentication modes
 
 - **Local:** `AUTH_PROVIDER=local`; Compose seeds the two demo accounts by default. New users can also register with email, password, phone number, and display name. The API stores a bcrypt-compatible password hash in PostgreSQL and issues a signed JWT. Set `SEED_LOCAL_USERS=false` to disable demo seeding.
-- **Supabase:** set `AUTH_PROVIDER=supabase`, configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_JWT_SECRET`, and build the frontend with the matching Vite environment values. Supabase Auth handles email/password; API verifies the access token and syncs the application profile.
+- **Supabase:** set `AUTH_PROVIDER=supabase` and configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_JWT_SECRET` on `api-service`. The backend handles Supabase Auth and issues `HttpOnly` cookies, so the frontend needs no Supabase keys.
 
-For a cloud deployment, copy `.env.example` to an ignored `.env`, set real secrets and managed service URLs, and set `VITE_API_URL`, `VITE_SOCKET_URL`, `VITE_AUTH_PROVIDER=supabase`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` before building the frontend image. `CORS_ORIGINS` must include the deployed frontend origin.
+For a cloud deployment, configure real secrets and managed service URLs in `PROD_ENV_FILE` (or `.env`), and set `VITE_API_URL` / `VITE_SOCKET_URL` for the frontend build. `CORS_ORIGINS` must include the deployed frontend origin.
 
 The API encrypts phone numbers, display names, and local-auth emails in PostgreSQL with AES-256-GCM and uses keyed HMAC indexes for lookup. Set a private, stable 64-character hex `DATA_ENCRYPTION_KEY` for deployments and back it up securely; the sample key is only for local development. API startup migrates existing plaintext profile fields to encrypted values.
 
@@ -47,8 +47,6 @@ The API encrypts phone numbers, display names, and local-auth emails in PostgreS
 - **GitHub Pages (Frontend):** [`.github/workflows/deploy-pages.yaml`](.github/workflows/deploy-pages.yaml) builds `frontend/` with Vite using `VITE_BASE_PATH` from `actions/configure-pages` (automatically `/` for custom subdomains) and deploys it on pushes to `main`. Enable **Settings → Pages → Source: GitHub Actions** (optionally set a custom domain), then add repository **Variables**:
   - `VITE_API_URL` (required — e.g., `https://api.example.com`)
   - `VITE_SOCKET_URL` (optional — defaults to `VITE_API_URL`)
-  - `VITE_AUTH_PROVIDER` (optional — `local` or `supabase`)
-  - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (required when `VITE_AUTH_PROVIDER=supabase`)
 
 ## Message flow
 

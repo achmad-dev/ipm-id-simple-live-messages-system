@@ -42,15 +42,17 @@ app.use(errorHandler);
 const server = createServer(app);
 const io = new Server(server, { cors: { origin: allowedOrigins, credentials: true } });
 io.use((socket, next) => {
-  try {
-    const cookieToken = parseCookies(socket.handshake.headers.cookie)[ACCESS_TOKEN_COOKIE];
-    const token = cookieToken ?? (typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token : undefined);
-    if (!token) throw new Error("Unauthorized");
-    socket.data.identity = verifyToken(token);
-    next();
-  } catch {
-    next(new Error("Unauthorized"));
-  }
+  void (async () => {
+    try {
+      const cookieToken = parseCookies(socket.handshake.headers.cookie)[ACCESS_TOKEN_COOKIE];
+      const token = cookieToken ?? (typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token : undefined);
+      if (!token) throw new Error("Unauthorized");
+      socket.data.identity = await verifyToken(token);
+      next();
+    } catch {
+      next(new Error("Unauthorized"));
+    }
+  })();
 });
 io.on("connection", (socket) => {
   const identity = socket.data.identity as { id: string };
