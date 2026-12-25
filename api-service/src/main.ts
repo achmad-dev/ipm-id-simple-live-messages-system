@@ -11,7 +11,7 @@ import { closeBroker, connectBroker } from "./infrastructure/broker.js";
 import { logger } from "./infrastructure/logger.js";
 import { verifyToken } from "./infrastructure/auth.js";
 import { ACCESS_TOKEN_COOKIE, parseCookies } from "./infrastructure/cookies.js";
-import { drainOutbox } from "./application/outbox.js";
+import { drainOutbox } from "./services/outbox.service.js";
 import { seedLocalAccounts } from "./infrastructure/local-seed.js";
 
 const app = express();
