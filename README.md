@@ -75,6 +75,13 @@ Start the app with the observability profile:
 docker compose --profile observability up --build
 ```
 
+For rootless Podman, enable its user socket, set `CONTAINER_ENGINE_SOCKET` in `.env` to the socket path (usually `$XDG_RUNTIME_DIR/podman/podman.sock`), and include the Podman overlay:
+
+```sh
+systemctl --user enable --now podman.socket
+podman compose -f docker-compose.yml -f docker-compose.podman.yml --profile observability up --build
+```
+
 Grafana is at <http://localhost:3003> (`admin` / `admin` by default), Loki is at <http://localhost:3100>, and the provisioned **Messaging Services Observability** dashboard includes application logs, failed-login counts, idempotency conflicts, and DLQ events. Grafana also provisions LogQL alert rules for login spikes, idempotency conflicts, and dead-letter events. Local alert state is visible in Grafana; no external notification destination is configured.
 
 All observability settings live under `observability/`. Vector reads the Docker-compatible engine socket and masks sensitive fields before forwarding logs. This profile is opt-in; its Vector container requires access to the engine socket. For rootless Podman, set `CONTAINER_ENGINE_SOCKET` in `.env` to the Podman API socket path.

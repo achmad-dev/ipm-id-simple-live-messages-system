@@ -4,3 +4,8 @@ services:
   rabbitmq:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq:Z,U
+  vector:
+    # Vector needs to connect to the host Podman API socket. SELinux otherwise
+    # denies the Unix-socket connection even when the socket is bind-mounted.
+    security_opt:
+      - label=disable
