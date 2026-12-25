@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from "@nestjs/common";
+import { Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import { canTransition, type MessageStatus } from "../domain/delivery.js";
@@ -12,15 +12,6 @@ export interface DeliveryMessageRow {
 @Injectable()
 export class DeliveryRepository implements OnModuleDestroy {
   private readonly pool = new Pool({ connectionString: process.env.DATABASE_URL });
-
-  async ensureSchema(): Promise<void> {
-    await this.pool.query(`
-      CREATE TABLE IF NOT EXISTS users (id uuid PRIMARY KEY, phone_number text, phone_number_hash char(64) UNIQUE, display_name text, public_key text, created_at timestamptz NOT NULL DEFAULT now());
-      CREATE TABLE IF NOT EXISTS messages (id uuid PRIMARY KEY, sender_id uuid NOT NULL REFERENCES users(id), receiver_id uuid NOT NULL REFERENCES users(id), body_ciphertext text NOT NULL, encryption_iv varchar(128) NOT NULL, sender_key_fp varchar(256) NOT NULL, status varchar(16) NOT NULL CHECK(status IN ('queued','processing','sent','failed')), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
-      CREATE TABLE IF NOT EXISTS message_status_logs (id uuid PRIMARY KEY, message_id uuid NOT NULL REFERENCES messages(id) ON DELETE CASCADE, status varchar(16) NOT NULL, detail text, created_at timestamptz NOT NULL DEFAULT now());
-      CREATE TABLE IF NOT EXISTS message_outbox (id uuid PRIMARY KEY, routing_key varchar(128) NOT NULL, payload jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), dispatched_at timestamptz);
-    `);
-  }
 
   async findMessageById(messageId: string): Promise<DeliveryMessageRow | null> {
     const result = await this.pool.query(

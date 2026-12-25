@@ -6,10 +6,6 @@ import { DeliveryRepository } from "../repositories/delivery.repository.js";
 export class DeliveryService {
   constructor(private readonly repository: DeliveryRepository) {}
 
-  async ensureReady(): Promise<void> {
-    await this.repository.ensureSchema();
-  }
-
   async handleDelivery(messageId: string): Promise<void> {
     const current = await this.repository.findMessageById(messageId);
     if (!current || current.status === "sent" || current.status === "failed") {

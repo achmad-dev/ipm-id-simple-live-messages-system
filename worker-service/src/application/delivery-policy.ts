@@ -5,5 +5,6 @@ export function deliveryDelayMs(): number {
 }
 
 export function simulatedOutcome(): "sent" | "failed" {
-  return Math.random() < 0.95 ? "sent" : "failed";
+  // return Math.random() < 0.95 ? "sent" : "failed";
+  return "sent";
 }

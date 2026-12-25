@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { Injectable, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import pino from "pino";
 import { connect, type ConfirmChannel, type ChannelModel, type ConsumeMessage } from "amqplib";
 import { DeliveryService } from "../services/delivery.service.js";
@@ -17,7 +17,6 @@ export class DeliveryConsumer implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly deliveryService: DeliveryService) {}
 
   async onModuleInit(): Promise<void> {
-    await this.deliveryService.ensureReady();
     const connection = await connect(process.env.RABBITMQ_URL ?? "amqp://localhost");
     this.connection = connection;
     const channel = await connection.createConfirmChannel();

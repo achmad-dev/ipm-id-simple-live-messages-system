@@ -7,6 +7,7 @@
     "build": "nest build",
     "start": "bun dist/main.js",
     "start:dev": "bun --watch src/main.ts",
+    "lint": "biome lint .",
     "test": "bun test"
   },
   "dependencies": {
@@ -20,11 +21,12 @@
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@nestjs/cli": "^12.1.0",
+    "@nestjs/schematics": "^12.1.0",
     "@types/amqplib": "^0.10.6",
     "@types/node": "^22.10.5",
     "@types/pg": "^8.11.10",
-    "typescript": "^5.7.2",
-    "@nestjs/schematics": "^12.1.0"
+    "typescript": "^5.7.2"
   }
 }
