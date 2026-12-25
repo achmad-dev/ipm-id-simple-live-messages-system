@@ -1,0 +1,6 @@
+project_id        = "your-gcp-project-id"
+region            = "us-central1"
+zone              = "us-central1-a"
+instance_name     = "messaging-vm"
+machine_type      = "e2-micro"
+ssh_source_ranges = ["0.0.0.0/0"] # Recommended: ["YOUR.PUBLIC.IP/32"]

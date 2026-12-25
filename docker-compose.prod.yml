@@ -1,0 +1,60 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api-service
+
+  api-service:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-supabase}
+      LOCAL_JWT_SECRET: ${LOCAL_JWT_SECRET:-}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+      DATABASE_URL: ${DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      REDIS_URL: ${REDIS_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      MEDIA_SERVICE_URL: http://media-service:3002
+      MAX_IMAGE_BYTES: ${MAX_IMAGE_BYTES:-10485760}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      - media-service
+
+  worker-service:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}-worker:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      RABBITMQ_URL: ${RABBITMQ_URL}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DELIVERY_MIN_DELAY_MS: ${DELIVERY_MIN_DELAY_MS:-2000}
+      DELIVERY_MAX_DELAY_MS: ${DELIVERY_MAX_DELAY_MS:-5000}
+      MAX_RETRIES: ${MAX_RETRIES:-3}
+
+  media-service:
+    image: ghcr.io/${GHCR_OWNER}/${GHCR_REPO}-media:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3002
+      MAX_IMAGE_BYTES: ${MAX_IMAGE_BYTES:-10485760}
+      MAX_IMAGE_DIMENSION: ${MAX_IMAGE_DIMENSION:-800}
+
+volumes:
+  caddy_data:
+  caddy_config:

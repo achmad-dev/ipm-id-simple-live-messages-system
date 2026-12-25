@@ -1,0 +1,115 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: messaging-security-and-delivery
+    folder: Messaging
+    interval: 30s
+    rules:
+      - uid: auth-login-failures
+        title: Login failures spike
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 120, to: 0 }
+            model:
+              datasource: { type: loki, uid: loki }
+              editorMode: code
+              expr: 'sum(count_over_time({service="messaging-api-service:local"} | json | event="auth.login_failed" [1m]))'
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: { from: 0, to: 0 }
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: '$A > 5'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: math
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: warning
+          category: authentication
+        annotations:
+          summary: More than five failed logins in one minute
+          description: Review API auth.login_failed events for repeated login attempts.
+
+      - uid: idempotency-conflicts
+        title: Idempotency conflict spike
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              datasource: { type: loki, uid: loki }
+              editorMode: code
+              expr: 'sum(count_over_time({service="messaging-api-service:local"} | json | event="idempotency.conflict" [5m]))'
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: { from: 0, to: 0 }
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: '$A > 10'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: math
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: info
+          category: idempotency
+        annotations:
+          summary: Idempotency conflicts exceeded ten in five minutes
+          description: Review idempotency.conflict events for client retries or misuse.
+
+      - uid: worker-dead-letter
+        title: Message sent to dead-letter queue
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              datasource: { type: loki, uid: loki }
+              editorMode: code
+              expr: 'sum(count_over_time({service="messaging-worker-service:local"} | json | event="worker.dead_letter" [5m]))'
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              queryType: instant
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: { from: 0, to: 0 }
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: '$A > 0'
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: math
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: critical
+          category: delivery
+        annotations:
+          summary: A message reached the delivery DLQ
+          description: Inspect worker.dead_letter events and the RabbitMQ message.dead queue.

@@ -1,0 +1,81 @@
+data_dir = "/var/lib/vector"
+
+# Read Docker stdout/stderr only from the three application containers.
+[sources.application_containers]
+type = "docker_logs"
+docker_host = "unix:///var/run/docker.sock"
+include_images = [
+  "messaging-api-service:local",
+  "messaging-worker-service:local",
+  "messaging-media-service:local",
+]
+auto_partial_merge = true
+
+# Parse JSON application logs, then remove credentials, ciphertext, and key material
+# before events can leave this host for Loki.
+[transforms.parse_and_redact]
+type = "remap"
+inputs = ["application_containers"]
+source = '''
+parsed, parse_error = parse_json(.message)
+if parse_error == null && is_object(parsed) {
+  del(.message)
+  . = merge(., parsed)
+}
+
+if exists(.req) && is_object(.req) {
+  if exists(.req.headers) && is_object(.req.headers) {
+    del(.req.headers.authorization)
+    del(.req.headers.cookie)
+  }
+  del(.req.body)
+}
+if exists(.body) && is_object(.body) {
+  del(.body.encryption_iv)
+  del(.body.body_ciphertext)
+}
+if exists(.data) && is_object(.data) {
+  del(.data.encryption_iv)
+  del(.data.body_ciphertext)
+}
+if exists(.headers) && is_object(.headers) {
+  del(.headers.authorization)
+  del(.headers.cookie)
+}
+
+del(.authorization)
+del(.access_token)
+del(.token)
+del(.password)
+del(.password_hash)
+del(.private_key)
+del(.encryption_iv)
+del(.body_ciphertext)
+
+if is_string(.message) {
+  .message = redact(.message, filters: [r'(?i)bearer\s+[a-z0-9._~+/-]+=*'])
+}
+'''
+
+[sinks.loki]
+type = "loki"
+inputs = ["parse_and_redact"]
+endpoint = "http://loki:3100"
+compression = "snappy"
+healthcheck.enabled = false
+
+[sinks.loki.encoding]
+codec = "json"
+
+# Keep only stable, low-cardinality fields as indexed labels.
+[sinks.loki.labels]
+service = "{{ image }}"
+stream = "{{ stream }}"
+source = "docker"
+
+# Keep searchable request/event context as structured metadata, not stream labels.
+[sinks.loki.structured_metadata]
+event = "{{ event }}"
+level = "{{ level }}"
+request_id = "{{ requestId }}"
+message_id = "{{ messageId }}"

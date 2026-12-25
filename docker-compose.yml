@@ -1,0 +1,140 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-messaging}
+      POSTGRES_USER: ${POSTGRES_USER:-messaging}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-messaging}
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-messaging} -d ${POSTGRES_DB:-messaging}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq:Z
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-messaging}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-messaging}
+    ports: ["${RABBITMQ_PORT:-5672}:5672", "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api-service:
+    image: messaging-api-service:local
+    build: ./api-service
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+      SEED_LOCAL_USERS: ${SEED_LOCAL_USERS:-true}
+      LOCAL_SEED_PASSWORD: ${LOCAL_SEED_PASSWORD:-MessagingDemo123!}
+      LOCAL_JWT_SECRET: ${LOCAL_JWT_SECRET:-development-only-change-me}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      PORT: 3001
+      DATABASE_URL: ${DATABASE_URL:-postgres://messaging:messaging@postgres:5432/messaging}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://messaging:messaging@rabbitmq:5672}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      MEDIA_SERVICE_URL: ${MEDIA_SERVICE_URL:-http://media-service:3002}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
+      MAX_IMAGE_BYTES: ${MAX_IMAGE_BYTES:-10485760}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports: ["${API_PORT:-3001}:3001"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+
+  worker-service:
+    image: messaging-worker-service:local
+    build: ./worker-service
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: ${DATABASE_URL:-postgres://messaging:messaging@postgres:5432/messaging}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://messaging:messaging@rabbitmq:5672}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DELIVERY_MIN_DELAY_MS: ${DELIVERY_MIN_DELAY_MS:-2000}
+      DELIVERY_MAX_DELAY_MS: ${DELIVERY_MAX_DELAY_MS:-5000}
+      MAX_RETRIES: ${MAX_RETRIES:-3}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+
+  media-service:
+    image: messaging-media-service:local
+    build: ./media-service
+    environment:
+      HOST: ${MEDIA_HOST:-0.0.0.0}
+      PORT: 3002
+      MAX_IMAGE_BYTES: ${MAX_IMAGE_BYTES:-10485760}
+      MAX_IMAGE_DIMENSION: ${MAX_IMAGE_DIMENSION:-800}
+    ports: ["${MEDIA_PORT:-3002}:3002"]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3001}
+        VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:3001}
+        VITE_AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+        VITE_SUPABASE_URL: ${SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+    ports: ["${FRONTEND_PORT:-3000}:3000"]
+    depends_on: [api-service]
+
+
+  loki:
+    image: grafana/loki:3.7.0
+    profiles: ["observability"]
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    ports: ["${LOKI_PORT:-3100}:3100"]
+    volumes:
+      - ./observability/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki_data:/loki
+
+  vector:
+    image: timberio/vector:0.58.0-alpine
+    profiles: ["observability"]
+    user: "0:0"
+    command: ["--config", "/etc/vector/vector.toml"]
+    depends_on: [loki]
+    volumes:
+      - ./observability/vector.toml:/etc/vector/vector.toml:ro
+      - ${CONTAINER_ENGINE_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      - vector_data:/var/lib/vector
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    profiles: ["observability"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["${GRAFANA_PORT:-3003}:3000"]
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on: [loki]
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  loki_data:
+  grafana_data:
+  vector_data:

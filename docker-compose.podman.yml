@@ -1,0 +1,6 @@
+# Podman-specific ownership adjustment for RabbitMQ's named data volume.
+# Keep this overlay out of Docker Compose commands; :U is a Podman mount option.
+services:
+  rabbitmq:
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq:Z,U
