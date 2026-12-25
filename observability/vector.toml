@@ -1,28 +1,59 @@
 data_dir = "/var/lib/vector"
 
-# Read Docker stdout/stderr only from the three application containers.
+# Read stdout/stderr only from the three application services.
+# Include bare, localhost/, and docker.io/library/ prefixes for Docker & Podman.
 [sources.application_containers]
 type = "docker_logs"
 docker_host = "unix:///var/run/docker.sock"
 include_images = [
   "messaging-api-service:local",
+  "localhost/messaging-api-service:local",
+  "docker.io/library/messaging-api-service:local",
   "messaging-worker-service:local",
+  "localhost/messaging-worker-service:local",
+  "docker.io/library/messaging-worker-service:local",
   "messaging-media-service:local",
+  "localhost/messaging-media-service:local",
+  "docker.io/library/messaging-media-service:local",
 ]
 auto_partial_merge = true
 
-# Parse JSON application logs, then remove credentials, ciphertext, and key material
-# before events can leave this host for Loki.
+# Parse JSON application logs, strip noisy container metadata and sensitive fields
+# before events leave this host for Loki.
 [transforms.parse_and_redact]
 type = "remap"
 inputs = ["application_containers"]
 source = '''
+# Extract a clean short service name from the image tag
+img = ""
+if exists(.image) && is_string(.image) {
+  img = .image
+}
+if contains(img, "api-service") {
+  .service = "api-service"
+} else if contains(img, "worker-service") {
+  .service = "worker-service"
+} else if contains(img, "media-service") {
+  .service = "media-service"
+} else {
+  .service = img
+}
+
 parsed, parse_error = parse_json(.message)
 if parse_error == null && is_object(parsed) {
   del(.message)
-  . = merge(., parsed)
+  . = merge!(., parsed)
 }
 
+# Remove noisy Docker/Podman labels & container metadata
+del(.label)
+del(.container_created_at)
+del(.container_id)
+del(.host)
+del(.hostname)
+del(.source_type)
+
+# Remove sensitive fields
 if exists(.req) && is_object(.req) {
   if exists(.req.headers) && is_object(.req.headers) {
     del(.req.headers.authorization)
@@ -55,6 +86,13 @@ del(.body_ciphertext)
 if is_string(.message) {
   .message = redact(.message, filters: [r'(?i)bearer\s+[a-z0-9._~+/-]+=*'])
 }
+
+# Guarantee structured_metadata template fields exist so Vector does not drop logs
+# missing optional fields (for example startup logs or plain-text stderr output).
+.event = if exists(.event) && !is_null(.event) { to_string!(.event) } else { "" }
+.level = if exists(.level) && !is_null(.level) { to_string!(.level) } else { "" }
+.requestId = if exists(.requestId) && !is_null(.requestId) { to_string!(.requestId) } else { "" }
+.messageId = if exists(.messageId) && !is_null(.messageId) { to_string!(.messageId) } else { "" }
 '''
 
 [sinks.loki]
@@ -69,7 +107,7 @@ codec = "json"
 
 # Keep only stable, low-cardinality fields as indexed labels.
 [sinks.loki.labels]
-service = "{{ image }}"
+service = "{{ service }}"
 stream = "{{ stream }}"
 source = "docker"
 

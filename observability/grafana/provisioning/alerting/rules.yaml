@@ -16,7 +16,7 @@ groups:
             model:
               datasource: { type: loki, uid: loki }
               editorMode: code
-              expr: 'sum(count_over_time({service="messaging-api-service:local"} | json | event="auth.login_failed" [1m]))'
+              expr: 'sum(count_over_time({source="docker"} | json | event="auth.login_failed" [1m]))'
               instant: true
               intervalMs: 1000
               maxDataPoints: 43200
@@ -52,7 +52,7 @@ groups:
             model:
               datasource: { type: loki, uid: loki }
               editorMode: code
-              expr: 'sum(count_over_time({service="messaging-api-service:local"} | json | event="idempotency.conflict" [5m]))'
+              expr: 'sum(count_over_time({source="docker"} | json | event="idempotency.conflict" [5m]))'
               instant: true
               intervalMs: 1000
               maxDataPoints: 43200
@@ -88,7 +88,7 @@ groups:
             model:
               datasource: { type: loki, uid: loki }
               editorMode: code
-              expr: 'sum(count_over_time({service="messaging-worker-service:local"} | json | event="worker.dead_letter" [5m]))'
+              expr: 'sum(count_over_time({source="docker"} | json | event="worker.dead_letter" [5m]))'
               instant: true
               intervalMs: 1000
               maxDataPoints: 43200

@@ -5,9 +5,9 @@
   "tags": ["messaging", "logs", "security"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
-  "time": { "from": "now-1h", "to": "now" },
+  "time": { "from": "now-15m", "to": "now" },
   "panels": [
     {
       "id": 1,
@@ -16,45 +16,133 @@
       "datasource": { "type": "loki", "uid": "loki" },
       "gridPos": { "h": 12, "w": 24, "x": 0, "y": 0 },
       "targets": [
-        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{service=~\"messaging-(api|worker|media)-service:local\"}", "queryType": "range", "refId": "A" }
+        {
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "{source=\"docker\", service=~\".*api-service.*|.*worker-service.*|.*media-service.*\"}",
+          "queryType": "range",
+          "refId": "A"
+        }
       ],
-      "options": { "showTime": true, "showLabels": true, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": true, "enableLogDetails": true, "dedupStrategy": "none", "sortOrder": "Descending" }
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
     },
     {
       "id": 2,
-      "title": "Failed logins · 1m",
+      "title": "Failed logins",
       "type": "stat",
       "datasource": { "type": "loki", "uid": "loki" },
       "gridPos": { "h": 5, "w": 8, "x": 0, "y": 12 },
       "targets": [
-        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({service=\"messaging-api-service:local\"} | json | event=\"auth.login_failed\" [1m]))", "queryType": "instant", "refId": "A" }
+        {
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "sum(count_over_time({source=\"docker\", service=~\".*api-service.*\"} | json | event=\"auth.login_failed\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "refId": "A"
+        }
       ],
-      "options": { "reduceOptions": { "values": false, "calcs": ["lastNotNull"], "fields": "" }, "orientation": "auto", "textMode": "value_and_name", "colorMode": "value", "graphMode": "area", "justifyMode": "auto" },
-      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 3 }, { "color": "red", "value": 6 }] } }, "overrides": [] }
+      "options": {
+        "reduceOptions": { "values": false, "calcs": ["lastNotNull"], "fields": "" },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 3 },
+              { "color": "red", "value": 6 }
+            ]
+          }
+        },
+        "overrides": []
+      }
     },
     {
       "id": 3,
-      "title": "Idempotency conflicts · 5m",
+      "title": "Idempotency conflicts",
       "type": "stat",
       "datasource": { "type": "loki", "uid": "loki" },
       "gridPos": { "h": 5, "w": 8, "x": 8, "y": 12 },
       "targets": [
-        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({service=\"messaging-api-service:local\"} | json | event=\"idempotency.conflict\" [5m]))", "queryType": "instant", "refId": "A" }
+        {
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "sum(count_over_time({source=\"docker\", service=~\".*api-service.*\"} | json | event=\"idempotency.conflict\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "refId": "A"
+        }
       ],
-      "options": { "reduceOptions": { "values": false, "calcs": ["lastNotNull"], "fields": "" }, "orientation": "auto", "textMode": "value_and_name", "colorMode": "value", "graphMode": "area", "justifyMode": "auto" },
-      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 5 }, { "color": "red", "value": 11 }] } }, "overrides": [] }
+      "options": {
+        "reduceOptions": { "values": false, "calcs": ["lastNotNull"], "fields": "" },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 5 },
+              { "color": "red", "value": 11 }
+            ]
+          }
+        },
+        "overrides": []
+      }
     },
     {
       "id": 4,
-      "title": "Dead-letter events · 5m",
+      "title": "Dead-letter events",
       "type": "stat",
       "datasource": { "type": "loki", "uid": "loki" },
       "gridPos": { "h": 5, "w": 8, "x": 16, "y": 12 },
       "targets": [
-        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({service=\"messaging-worker-service:local\"} | json | event=\"worker.dead_letter\" [5m]))", "queryType": "instant", "refId": "A" }
+        {
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "sum(count_over_time({source=\"docker\", service=~\".*worker-service.*\"} | json | event=\"worker.dead_letter\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "refId": "A"
+        }
       ],
-      "options": { "reduceOptions": { "values": false, "calcs": ["lastNotNull"], "fields": "" }, "orientation": "auto", "textMode": "value_and_name", "colorMode": "value", "graphMode": "area", "justifyMode": "auto" },
-      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] } }, "overrides": [] }
+      "options": {
+        "reduceOptions": { "values": false, "calcs": ["lastNotNull"], "fields": "" },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
     }
   ],
   "annotations": { "list": [] },
