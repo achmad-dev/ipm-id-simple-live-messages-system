@@ -10,6 +10,7 @@ import { initializeDatabase, pool } from "./infrastructure/database.js";
 import { closeBroker, connectBroker } from "./infrastructure/broker.js";
 import { logger } from "./infrastructure/logger.js";
 import { verifyToken } from "./infrastructure/auth.js";
+import { ACCESS_TOKEN_COOKIE, parseCookies } from "./infrastructure/cookies.js";
 import { drainOutbox } from "./application/outbox.js";
 import { seedLocalAccounts } from "./infrastructure/local-seed.js";
 
@@ -39,8 +40,15 @@ app.use(errorHandler);
 const server = createServer(app);
 const io = new Server(server, { cors: { origin: allowedOrigins, credentials: true } });
 io.use((socket, next) => {
-  try { socket.data.identity = verifyToken(socket.handshake.auth.token); next(); }
-  catch { next(new Error("Unauthorized")); }
+  try {
+    const cookieToken = parseCookies(socket.handshake.headers.cookie)[ACCESS_TOKEN_COOKIE];
+    const token = cookieToken ?? (typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token : undefined);
+    if (!token) throw new Error("Unauthorized");
+    socket.data.identity = verifyToken(token);
+    next();
+  } catch {
+    next(new Error("Unauthorized"));
+  }
 });
 io.on("connection", (socket) => {
   const identity = socket.data.identity as { id: string };

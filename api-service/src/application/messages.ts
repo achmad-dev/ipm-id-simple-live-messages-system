@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { pool } from "../infrastructure/database.js";
 import { logger } from "../infrastructure/logger.js";
 import { privateLookup } from "../infrastructure/private-data.js";
+import { deleteAttachment, uploadAttachment } from "../infrastructure/storage.js";
 
 export interface SubmitMessage { senderId: string; receiverPhone: string; bodyCiphertext: string; encryptionIv: string; senderKeyFp: string; idempotencyKey: string; attachment?: { bytes: Buffer; contentType: string } }
 
@@ -9,6 +10,7 @@ export async function submitMessage(input: SubmitMessage): Promise<{ id: string;
   const processedAttachment = input.attachment ? await processImage(input.attachment) : undefined;
   const client = await pool.connect();
   const id = randomUUID();
+  let uploadedKey: string | undefined;
   try {
     await client.query("BEGIN");
     await client.query("DELETE FROM idempotency_keys WHERE key=$1 AND expires_at<=now()", [input.idempotencyKey]);
@@ -47,14 +49,18 @@ export async function submitMessage(input: SubmitMessage): Promise<{ id: string;
       VALUES ($1,$2,$3,$4,$5,$6,'queued')`, [id,input.senderId,receiver.rows[0].id,input.bodyCiphertext,input.encryptionIv,input.senderKeyFp]);
     await client.query("INSERT INTO message_status_logs (id,message_id,status,detail) VALUES ($1,$2,'queued','Accepted by API')", [randomUUID(),id]);
     if (processedAttachment) {
+      const objectKey = `attachments/${id}.webp`;
+      await uploadAttachment(objectKey, processedAttachment, "image/webp");
+      uploadedKey = objectKey;
       await client.query(`INSERT INTO media_attachments (id,message_id,storage_key,content_type,size_bytes,processing_status)
-        VALUES ($1,$2,$3,'image/webp',$4,'processed')`, [randomUUID(),id,`data:image/webp;base64,${processedAttachment.toString("base64")}`,processedAttachment.byteLength]);
+        VALUES ($1,$2,$3,'image/webp',$4,'processed')`, [randomUUID(),id,objectKey,processedAttachment.byteLength]);
     }
     await client.query("UPDATE idempotency_keys SET message_id=$2,status='resolved',resolved_at=now() WHERE key=$1", [input.idempotencyKey,id]);
     await client.query("INSERT INTO message_outbox(id,routing_key,payload) VALUES($1,'message.send',$2::jsonb)", [randomUUID(), JSON.stringify({ messageId: id })]);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
+    if (uploadedKey) await deleteAttachment(uploadedKey);
     throw error;
   } finally { client.release(); }
   return { id, status: "queued", replay: false };
