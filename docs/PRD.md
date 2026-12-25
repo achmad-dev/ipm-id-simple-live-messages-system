@@ -16,8 +16,9 @@ Messaging integrations need to accept outbound messages quickly while delivery h
 
 ### In scope
 - Authenticate with local email/password in Docker Compose or Supabase Auth in deployment; resolve both to application profiles.
-- Submit an encrypted message using sender and receiver phone numbers, with an optional image attachment.
-- List messages by receiver phone number and expose the encrypted message fields required by the client.
+- Let any registered platform user send an encrypted message to any other registered user by phone number, with an optional image attachment.
+- List conversations by selecting any user from the left directory panel (or via `GET /messages?receiver=<phone_number>`) and expose encrypted fields to the sender and recipient only.
+- Track per-conversation unread counts in PostgreSQL (`conversation_reads`) and show WhatsApp-style unread notification badges and client-decrypted last-message previews.
 - Track `queued`, `processing`, `sent`, and `failed` states with status history.
 - Make submission idempotent using a pending/resolved key lifecycle.
 - Process delivery asynchronously and broadcast status changes over WebSocket.
@@ -33,7 +34,7 @@ Messaging integrations need to accept outbound messages quickly while delivery h
 - WebRTC calls in the initial product.
 
 ## High-level user flows
-1. User authenticates through the configured provider: local email/password with a PostgreSQL password hash for the reviewer stack, or Supabase Auth for deployment. Both modes resolve to an application user ID.
+1. In local mode, two demo accounts are seeded automatically; users can also register. Any authenticated platform user can message another registered user. User authenticates through the configured provider: local email/password with a PostgreSQL password hash for the reviewer stack, or Supabase Auth for deployment. Both modes resolve to an application user ID.
 2. Browser creates or loads a non-extractable private key from IndexedDB and obtains the receiver's public key from the API.
 3. Browser encrypts the message using Web Crypto and submits ciphertext, IV/nonce, sender key fingerprint, receiver phone number, and optional image.
 4. API resolves phone numbers to user IDs, records a queued message and pending/resolved idempotency lifecycle, then enqueues work. The API and broker see ciphertext only.

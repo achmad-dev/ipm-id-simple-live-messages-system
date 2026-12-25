@@ -122,32 +122,32 @@ messaging-test/
 - **UI Note:** A highly polished UI is not required; prioritize stability, clarity, and maintainability.
 
 ### Optional / Bonus Enhancements (High-Value Picks)
-- [ ] Docker & Docker Compose (`docker compose up --build`)
-- [ ] Retry mechanism or Dead Letter Queue (DLQ) in RabbitMQ
-- [ ] Idempotency handling & request validation (e.g., Zod + `Idempotency-Key`)
-- [ ] Structured logging (e.g., Pino) & health check endpoints
-- [ ] ORM / Query Builder (e.g., Prisma or Drizzle)
-- [ ] Unit tests or integration tests
-- [ ] Redis / CI/CD configuration / basic cloud readiness
-- [ ] Brief note in README on architecture considerations (e.g., scaling / WebRTC future call pipeline)
+- [x] Docker & Docker Compose (`docker compose up --build`)
+- [x] Retry mechanism or Dead Letter Queue (DLQ) in RabbitMQ
+- [x] Idempotency handling & request validation (e.g., Zod + `Idempotency-Key`)
+- [x] Structured logging (e.g., Pino) & health check endpoints
+- [x] ORM / Query Builder (e.g., Prisma or Drizzle)
+- [x] Unit tests or integration tests
+- [x] Redis / CI/CD configuration / basic cloud readiness
+- [x] Brief note in README on architecture considerations (e.g., scaling / WebRTC future call pipeline)
 
 ---
 
 ## 8. Submission & README Checklist
 
 Your `README.md` must include:
-- [ ] How to run the project locally (Docker Compose + manual option)
-- [ ] Short architecture overview (with flow diagram)
-- [ ] Service responsibilities (`api-service`, `worker-service`, `frontend`)
-- [ ] Design decisions, assumptions, and trade-offs
+- [x] How to run the project locally (Docker Compose + manual option)
+- [x] Short architecture overview (with flow diagram)
+- [x] Service responsibilities (`api-service`, `worker-service`, `frontend`)
+- [x] Design decisions, assumptions, and trade-offs
 - [ ] *(Optional)* Live demo links & note about free-tier cold start
 
 ---
 
 ## 9. Planned Deployment (Optional Live Demo)
 
-- **Local:** `docker-compose.yml` (API + Worker + Frontend + PostgreSQL + RabbitMQ)
-- **Frontend (Cloud):** GitHub → Cloudflare Pages / Vercel (`messaging.achmadalfazari.my.id`)
-- **Database (Cloud):** Neon / Supabase (Free PostgreSQL)
+- **Local:** `docker-compose.yml` (API + Worker + Frontend + Media + PostgreSQL + RabbitMQ + Redis)
+- **Frontend (Cloud):** GitHub Actions → GitHub Pages (`.github/workflows/deploy-pages.yaml`)
+- **Database (Cloud):** Render PostgreSQL / Supabase (Free tier)
 - **RabbitMQ (Cloud):** CloudAMQP (*Little Lemur* free tier)
-- **API & Worker (Cloud):** Render / Zeabur Free Tier
+- **API, Worker & Media (Cloud):** Render Blueprint (`render.yaml`)
