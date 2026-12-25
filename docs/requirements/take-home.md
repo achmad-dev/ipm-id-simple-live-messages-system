@@ -148,6 +148,6 @@ Your `README.md` must include:
 
 - **Local:** `docker-compose.yml` (API + Worker + Frontend + Media + PostgreSQL + RabbitMQ + Redis)
 - **Frontend (Cloud):** GitHub Actions → GitHub Pages (`.github/workflows/deploy-pages.yaml`)
-- **Database (Cloud):** Render PostgreSQL / Supabase (Free tier)
+- **Database (Cloud):** Supabase PostgreSQL (Free tier)
 - **RabbitMQ (Cloud):** CloudAMQP (*Little Lemur* free tier)
-- **API, Worker & Media (Cloud):** Render Blueprint (`render.yaml`)
+- **API, Worker & Media (Cloud):** GCP Compute Engine (`infra/terraform/`, `docker-compose.prod.yml`, Caddy HTTPS) running GHCR images built by GitHub Actions
