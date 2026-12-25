@@ -95,6 +95,8 @@ jobs:
         with:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: migrations
       - run: bun run test:integration
 
   frontend:
